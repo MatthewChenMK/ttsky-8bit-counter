@@ -1,27 +1,60 @@
-/*
- * Copyright (c) 2024 Your Name
- * SPDX-License-Identifier: Apache-2.0
- */
-
 `default_nettype none
 
-module tt_um_example (
-    input  wire [7:0] ui_in,    // Dedicated inputs
-    output wire [7:0] uo_out,   // Dedicated outputs
-    input  wire [7:0] uio_in,   // IOs: Input path
-    output wire [7:0] uio_out,  // IOs: Output path
-    output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
-    input  wire       ena,      // always 1 when the design is powered, so you can ignore it
-    input  wire       clk,      // clock
-    input  wire       rst_n     // reset_n - low to reset
+module tt_um_mingkun_counter (
+    input  wire [7:0] ui_in,
+    output wire [7:0] uo_out,
+    input  wire [7:0] uio_in,
+    output wire [7:0] uio_out,
+    output wire [7:0] uio_oe,
+    input  wire       ena,
+    input  wire       clk,
+    input  wire       rst_n
 );
 
-  // All output pins must be assigned. If not used, assign to 0.
-  assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+    reg [7:0] counter;
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, clk, rst_n, 1'b0};
+    /*
+     * 低有效异步复位。
+     *
+     * rst_n = 0：
+     *   计数器立即清零。
+     *
+     * rst_n = 1 且 ena = 1：
+     *   每个时钟上升沿加 1。
+     *
+     * ena = 0：
+     *   保持当前计数值。
+     */
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            counter <= 8'h00;
+        else if (ena)
+            counter <= counter + 8'h01;
+    end
+
+    /*
+     * 将完整的 8 位计数值连接到专用输出。
+     */
+    assign uo_out = counter;
+
+    /*
+     * 本设计不使用双向 GPIO 输出。
+     *
+     * uio_oe = 0 表示全部配置为输入。
+     */
+    assign uio_out = 8'h00;
+    assign uio_oe  = 8'h00;
+
+    /*
+     * ui_in 和 uio_in 在本实验中没有使用。
+     * 这条语句用于避免未使用输入警告，不影响电路功能。
+     */
+    wire _unused = &{
+        ui_in,
+        uio_in,
+        1'b0
+    };
 
 endmodule
+
+`default_nettype wire
